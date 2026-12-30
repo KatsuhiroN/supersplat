@@ -212,6 +212,26 @@ const registerDocEvents = (scene: Scene, events: Events) => {
             // mapping on the camera only, and the view settings, which take the
             // clean snapshot, fall back to it
             scene.camera.docDeserialize(document.camera);
+            if (document.view.ocio) {
+                try {
+                    await scene.ocio.restore(document.view.ocio, document.view.toneMapping, async (path) => {
+                        const source = await zipFs.createSource(`ocio/${path}`);
+                        const data = await source.read().readAll();
+                        source.close();
+                        return data;
+                    });
+                } catch (error) {
+                    // the scene itself is fine: open it without the view
+                    console.error(error);
+                    document.view.toneMapping = 'linear';
+                    scene.ocio.reset();
+                    await events.invoke('showPopup', {
+                        type: 'error',
+                        header: i18n.t('panel.settings.ocio.failed'),
+                        message: `'${error.message ?? error}'`
+                    });
+                }
+            }
             events.invoke('docDeserialize.view', document.view);
 
             // refresh the pivot to reflect the loaded transform
@@ -354,6 +374,13 @@ const registerDocEvents = (scene: Scene, events: Events) => {
             for (let i = 0; i < splats.length; ++i) {
                 const writer = await zipFs.createWriter(`instances_${i}.bin`);
                 await writer.write(new Uint8Array(layerInfo.get(splats[i]).records));
+                await writer.close();
+            }
+
+            // Write the user's OpenColorIO config, so the document opens anywhere
+            for (const { path, data } of scene.ocio.files) {
+                const writer = await zipFs.createWriter(`ocio/${path}`);
+                await writer.write(data);
                 await writer.close();
             }
 

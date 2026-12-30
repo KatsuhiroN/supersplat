@@ -13,6 +13,7 @@ import { initFileHandler } from './file-handler';
 import { FileReadBlockedError, readHandle, repickBlocked } from './file-read';
 import { registerIframeApi } from './iframe-api';
 import { registerLensEvents } from './lens';
+import { Ocio } from './ocio';
 import { registerPreferences } from './preferences';
 import { registerPublishEvents } from './publish';
 import { registerRenderEvents } from './render';
@@ -160,6 +161,11 @@ const main = async () => {
 
     // construct the manager
     const scene = new Scene(events, sceneConfig, editorUI.canvas, graphicsDevice, commandQueue);
+    scene.ocio = new Ocio(events, graphicsDevice);
+    events.function('ocio.state', () => scene.ocio.state);
+    events.on('ocio.changed', () => {
+        scene.forceRender = true;
+    });
 
     // colors
     const bgClr = new Color();

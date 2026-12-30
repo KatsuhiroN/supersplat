@@ -209,6 +209,8 @@ class Camera extends Element {
     }
 
     // tonemapping
+    private ocioTonemapping = false;
+
     set tonemapping(value: string) {
         const mapping: Record<string, number> = {
             linear: TONEMAP_LINEAR,
@@ -216,18 +218,23 @@ class Camera extends Element {
             aces: TONEMAP_ACES,
             aces2: TONEMAP_ACES2,
             filmic: TONEMAP_FILMIC,
-            hejl: TONEMAP_HEJL
+            hejl: TONEMAP_HEJL,
+            // the view is applied per gaussian ahead of the engine's tone mapping,
+            // which linear leaves alone (see Ocio)
+            ocio: TONEMAP_LINEAR
         };
 
         const tvalue = mapping[value];
 
-        if (tvalue !== undefined && tvalue !== this.camera.toneMapping) {
+        if (tvalue !== undefined && value !== this.tonemapping) {
+            this.ocioTonemapping = value === 'ocio';
             this.camera.toneMapping = tvalue;
             this.scene.events.fire('camera.tonemapping', value);
         }
     }
 
     get tonemapping() {
+        if (this.ocioTonemapping) return 'ocio';
         switch (this.camera.toneMapping) {
             case TONEMAP_LINEAR:
                 return 'linear';

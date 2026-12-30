@@ -18,6 +18,7 @@ import {
     SEMANTIC_POSITION,
     SHADERLANGUAGE_WGSL,
     SHADERSTAGE_COMPUTE,
+    TEXTUREDIMENSION_3D,
     UNIFORMTYPE_FLOAT,
     UNIFORMTYPE_INT,
     UNIFORMTYPE_MAT4,
@@ -615,6 +616,9 @@ class ProjectedSplatRenderer {
                 new BindTextureFormat('splatSH_24', SHADERSTAGE_COMPUTE, undefined, SAMPLETYPE_UINT, false)
             );
         }
+        textureFormats.push(
+            new BindTextureFormat('ocioLut', SHADERSTAGE_COMPUTE, TEXTUREDIMENSION_3D, SAMPLETYPE_FLOAT, false)
+        );
 
         const uniformBufferFormat = new UniformBufferFormat(this.device, [
             new UniformFormat('numSplats', UNIFORMTYPE_UINT),
@@ -662,7 +666,8 @@ class ProjectedSplatRenderer {
             new UniformFormat('viewMode', UNIFORMTYPE_UINT),
             new UniformFormat('viewProp', UNIFORMTYPE_UINT),
             new UniformFormat('viewRange', UNIFORMTYPE_VEC2),
-            new UniformFormat('viewColor', UNIFORMTYPE_VEC4)
+            new UniformFormat('viewColor', UNIFORMTYPE_VEC4),
+            new UniformFormat('ocioMode', UNIFORMTYPE_UINT)
         ]);
         const bindGroupFormat = new BindGroupFormat(this.device, [
             new BindStorageBufferFormat('sortKeys', SHADERSTAGE_COMPUTE),
@@ -1251,6 +1256,9 @@ class ProjectedSplatRenderer {
             compute.setParameter('colorRow0', this.previewRows.subarray(0, 4));
             compute.setParameter('colorRow1', this.previewRows.subarray(4, 8));
             compute.setParameter('colorRow2', this.previewRows.subarray(8, 12));
+            const ocio = this.scene.ocio.binding(splat.colorSpace);
+            compute.setParameter('ocioMode', ocio.mode);
+            compute.setParameter('ocioLut', ocio.lut);
             compute.setParameter('lockedColor', [lockedColor.r, lockedColor.g, lockedColor.b, lockedColor.a]);
             compute.setParameter('visible', splat.visible ? 1 : 0);
             compute.setParameter('selectionEnabled', selectionEnabled ? 1 : 0);

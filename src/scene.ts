@@ -21,6 +21,7 @@ import type { Element } from './element';
 import { ElementType, ElementTypeList } from './element';
 import type { Events } from './events';
 import { InfiniteGrid as Grid } from './infinite-grid';
+import type { Ocio } from './ocio';
 import { Outline } from './outline';
 import { PCApp } from './pc-app';
 import { ProjectedSplatRenderer } from './projected-splat-renderer';
@@ -99,6 +100,8 @@ class Scene {
     sceneState = [new SceneState(), new SceneState()];
     elements: Element[] = [];
     boundStorage = new BoundingBox();
+    // OpenColorIO display transforms, in use while the tone mapping is 'ocio'
+    ocio: Ocio;
     boundDirty = true;
     forceRender = false;
     // analysis view applied while render_view renders; null for normal rendering

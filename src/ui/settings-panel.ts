@@ -3,6 +3,7 @@ import { Color } from 'playcanvas';
 
 import type { AntiAliasMode } from '../editor-splat-resource';
 import type { Events } from '../events';
+import { BUILTIN_CONFIGS, readOcioFiles } from '../ocio';
 
 import { i18n } from './localization';
 import closeSvg from './svg/close.svg';
@@ -220,9 +221,74 @@ class SettingsPanel extends Container {
             { v: 'aces', t: i18n.t('panel.settings.tone-mapping.aces') },
             { v: 'aces2', t: i18n.t('panel.settings.tone-mapping.aces2') },
             { v: 'filmic', t: i18n.t('panel.settings.tone-mapping.filmic') },
-            { v: 'hejl', t: i18n.t('panel.settings.tone-mapping.hejl') }
+            { v: 'hejl', t: i18n.t('panel.settings.tone-mapping.hejl') },
+            { v: 'ocio', t: i18n.t('panel.settings.tone-mapping.ocio') }
         ]);
         const tonemapping = settingsRow('panel.settings.tone-mapping', tonemappingSelection);
+
+        // the OpenColorIO config, display and view, while the tone mapping is ocio
+        const ocioSelect = () => new SelectInput({ class: 'settings-panel-row-select' });
+        const ocioConfigSelection = ocioSelect();
+        const ocioDisplaySelection = ocioSelect();
+        const ocioViewSelection = ocioSelect();
+        const ocioRows = [
+            settingsRow('panel.settings.ocio.config', ocioConfigSelection),
+            settingsRow('panel.settings.ocio.display', ocioDisplaySelection),
+            settingsRow('panel.settings.ocio.view', ocioViewSelection)
+        ];
+
+        let showingOcio = false;
+        const showOcio = () => {
+            const enabled = tonemappingSelection.value === 'ocio';
+            ocioRows.forEach(({ row }) => {
+                row.hidden = !enabled;
+            });
+            if (!enabled) return;
+            const { builtin, name, displays, views, display, view } = events.invoke('ocio.state');
+            const named = (names: string[]) => names.map((v) => ({ v, t: v }));
+            showingOcio = true;
+            ocioConfigSelection.options = [
+                ...BUILTIN_CONFIGS.map((config) => ({ v: config.name, t: config.label })),
+                ...(builtin ? [] : [{ v: 'custom', t: name }]),
+                { v: 'file', t: i18n.t('panel.settings.ocio.load-file') },
+                { v: 'folder', t: i18n.t('panel.settings.ocio.load-folder') }
+            ];
+            ocioConfigSelection.value = builtin ?? 'custom';
+            ocioDisplaySelection.options = named(displays);
+            ocioDisplaySelection.value = display;
+            ocioViewSelection.options = named(views);
+            ocioViewSelection.value = view;
+            showingOcio = false;
+        };
+        i18n.onChange(showOcio, ocioConfigSelection);
+
+        // a config on its own (or an .ocioz archive), or a folder with its luts
+        const pickOcioFiles = (folder: boolean) => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.multiple = true;
+            input.webkitdirectory = folder;
+            input.onchange = async () => events.fire('ocio.setFiles', await readOcioFiles(input.files));
+            input.click();
+        };
+
+        ocioConfigSelection.on('change', (value: string) => {
+            if (showingOcio || value === 'custom') return;
+            if (value === 'file' || value === 'folder') {
+                // the picker may be dismissed, so keep showing the config in use
+                showOcio();
+                pickOcioFiles(value === 'folder');
+            } else {
+                events.fire('ocio.setBuiltin', value);
+            }
+        });
+        ocioDisplaySelection.on('change', (value: string) => {
+            if (!showingOcio) events.fire('ocio.setDisplay', value);
+        });
+        ocioViewSelection.on('change', (value: string) => {
+            if (!showingOcio) events.fire('ocio.setView', value);
+        });
+        events.on('ocio.changed', showOcio);
 
         // anti-aliasing compensation: saved with the document
         const antiAliasSelection = new SelectInput({
@@ -385,6 +451,7 @@ class SettingsPanel extends Container {
         this.append(sectionHeader('panel.settings.section-camera'));
         this.append(fov.row);
         this.append(tonemapping.row);
+        ocioRows.forEach(({ row }) => this.append(row));
         this.append(antiAlias.row);
         // how the viewport draws, for speed: renders ignore these
         this.append(sectionHeader('panel.settings.section-viewport'));
@@ -441,6 +508,7 @@ class SettingsPanel extends Container {
 
         events.on('camera.tonemapping', (value: string) => {
             tonemappingSelection.value = value;
+            showOcio();
         });
         tonemappingSelection.on('change', (value: string) => {
             events.fire('camera.setTonemapping', value);
@@ -535,6 +603,7 @@ class SettingsPanel extends Container {
         tooltips.register(sortMode.label, help('panel.settings.sort-mode.tooltip'), 'top');
         tooltips.register(antiAlias.label, help('panel.settings.anti-alias.tooltip'), 'top');
         tooltips.register(fov.label, help('panel.settings.fov.tooltip'), 'top');
+        tooltips.register(ocioRows[0].label, help('panel.settings.ocio.config.tooltip'), 'top');
         tooltips.register(tonemapping.label, help('panel.settings.tone-mapping.tooltip'), 'top');
         tooltips.register(stochasticLabel, help('panel.settings.stochastic-alpha.tooltip'), 'top');
         tooltips.register(cameraFlySpeedLabel, help('panel.settings.fly-speed.tooltip'), 'top');

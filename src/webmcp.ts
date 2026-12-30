@@ -680,7 +680,7 @@ const createWebMCPTools = (editor: EditorAPI): Tool[] => {
             background: array(number('Channel', 0, 1), 3, 'RGB background.'),
             showGrid: boolean('Show grid.'),
             shBands: integer('Rendered SH bands.', 0, 4),
-            tonemapping: enumeration(['linear', 'neutral', 'aces', 'aces2', 'filmic', 'hejl'], 'Tone mapping.'),
+            tonemapping: enumeration(['linear', 'neutral', 'aces', 'aces2', 'filmic', 'hejl', 'ocio'], 'Tone mapping.'),
             mode: enumeration(
                 ['centers', 'rings'],
                 'Editing mode: centers marks and selects by centre point, rings by footprint.'

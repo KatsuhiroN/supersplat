@@ -673,6 +673,27 @@ class SplatRenameOp {
     }
 }
 
+class SplatColorSpaceOp {
+    name = 'splatColorSpace';
+    splat: Splat;
+    oldSpace: string;
+    newSpace: string;
+
+    constructor(splat: Splat, newSpace: string) {
+        this.splat = splat;
+        this.oldSpace = splat.colorSpace;
+        this.newSpace = newSpace;
+    }
+
+    do() {
+        this.splat.colorSpace = this.newSpace;
+    }
+
+    undo() {
+        this.splat.colorSpace = this.oldSpace;
+    }
+}
+
 export {
     EditOp,
     selectedRanges,
@@ -694,5 +715,6 @@ export {
     AnimTrackEditOp,
     MultiOp,
     AddSplatOp,
-    SplatRenameOp
+    SplatRenameOp,
+    SplatColorSpaceOp
 };
