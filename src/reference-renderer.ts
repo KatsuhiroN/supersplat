@@ -14,6 +14,7 @@ import {
     SAMPLETYPE_UINT,
     SAMPLETYPE_UNFILTERABLE_FLOAT,
     SHADERSTAGE_COMPUTE,
+    TEXTUREDIMENSION_3D,
     BindStorageBufferFormat,
     BindTextureFormat,
     Quat,
@@ -24,13 +25,12 @@ import {
 import type { Color, Compute, GraphicsDevice } from 'playcanvas';
 
 import type { TrackPose } from './camera-poses';
-import { colorSpaceIndex } from './color-space';
 import { effectiveModel } from './editor-splat-resource';
 import { ElementType } from './element';
 import type { Events } from './events';
 import type { Scene } from './scene';
 import { applyColorGradeWGSL, paletteGradeWGSL } from './shaders/color-grade-chunk';
-import { colorSpaceWGSL } from './shaders/color-space-chunk';
+import { ocioLookupWGSL } from './shaders/ocio-chunk';
 import { paletteMatrixWGSL } from './shaders/palette-chunk';
 import type { Splat } from './splat';
 
@@ -239,7 +239,7 @@ fn outputColor(gammaColor: vec3f) -> vec3f {
 // viewport's locked tint, as the engine export does.
 const editorInputWGSL = (first: number, maxBands: number, toneMapping: string, exposure: number) => {
     const sh = SH_TEXTURES.slice(0, shTextureCount(maxBands))
-        .map((name, i) => `@group(0) @binding(${first + 9 + i}) var ${name}: texture_2d<u32>;`)
+        .map((name, i) => `@group(0) @binding(${first + 10 + i}) var ${name}: texture_2d<u32>;`)
         .join('\n');
     return /* wgsl */ `
 struct EditorPart {
@@ -248,7 +248,7 @@ struct EditorPart {
     sourceWidth: u32,
     bands: u32,
     antialiased: u32,
-    colorSpace: u32,
+    ocioMode: u32,
 }
 
 @group(0) @binding(${first}) var<storage, read> part: EditorPart;
@@ -260,12 +260,13 @@ struct EditorPart {
 @group(0) @binding(${first + 6}) var splatColor: texture_2d<f32>;
 @group(0) @binding(${first + 7}) var transformPalette: texture_2d<f32>;
 @group(0) @binding(${first + 8}) var colorPalette: texture_2d<f32>;
+@group(0) @binding(${first + 9}) var ocioLut: texture_3d<f32>;
 ${sh}
 
 ${paletteMatrixWGSL}
 ${paletteGradeWGSL}
 ${applyColorGradeWGSL}
-${colorSpaceWGSL}
+${ocioLookupWGSL}
 ${shWGSL(maxBands)}
 ${toneMapWGSL(toneMapping, exposure)}
 
@@ -317,7 +318,7 @@ fn inputColor(j: u32, dir: vec3<f32>) -> vec3<f32> {
     }
     let grade = paletteGrade(instancePalette[j] >> 16u);
     var graded = applyColorGrade(color, grade.row0, grade.row1, grade.row2);
-    graded = sourceToSrgb(graded, part.colorSpace);
+    graded = ocioLookup(graded, part.ocioMode);
     if (editorLocked(j)) {
         graded *= part.lockedColor.rgb;
     }
@@ -408,7 +409,8 @@ class ReferenceRenderer {
 
     // bring the renderer up to date with the scene: rebuilt when the layers,
     // their instance counts, their static resources (a sequence frame swaps the
-    // resource) or their palette textures (replaced when a palette grows)
+    // resource), their palette textures (replaced when a palette grows) or their
+    // OpenColorIO tables
     // changed, since parts bind their resources only when prepared; else just
     // the per-part constants refreshed
     async sync() {
@@ -430,7 +432,11 @@ class ReferenceRenderer {
         const toneMapping = this.events.invoke('camera.tonemapping') as string;
         const exposure = this.scene.app.scene.exposure;
         const built = `${bands} ${toneMapping} ${exposure}`;
-        const palettes = (splat: Splat) => [splat.transformPalette.texture, splat.colorPalette.texture];
+        const palettes = (splat: Splat) => [
+            splat.transformPalette.texture,
+            splat.colorPalette.texture,
+            this.scene.ocio.binding(splat.colorSpace).lut
+        ];
         const same =
             this.renderer &&
             built === this.built &&
@@ -488,6 +494,7 @@ class ReferenceRenderer {
                 new BindTextureFormat('splatColor', S, undefined, SAMPLETYPE_FLOAT, false),
                 new BindTextureFormat('transformPalette', S, undefined, SAMPLETYPE_UNFILTERABLE_FLOAT, false),
                 new BindTextureFormat('colorPalette', S, undefined, SAMPLETYPE_UNFILTERABLE_FLOAT, false),
+                new BindTextureFormat('ocioLut', S, TEXTUREDIMENSION_3D, SAMPLETYPE_FLOAT, false),
                 ...SH_TEXTURES.slice(0, shTextureCount(maxBands)).map(
                     (name) => new BindTextureFormat(name, S, undefined, SAMPLETYPE_UINT, false)
                 )
@@ -516,6 +523,7 @@ class ReferenceRenderer {
                 compute.setParameter('splatColor', resource.getTexture('splatColor'));
                 compute.setParameter('transformPalette', splat.transformPalette.texture);
                 compute.setParameter('colorPalette', splat.colorPalette.texture);
+                compute.setParameter('ocioLut', this.scene.ocio.binding(splat.colorSpace).lut);
                 for (let i = 0; i < bound; i++) {
                     const name = SH_TEXTURES[i];
                     compute.setParameter(name, i < own ? resource.getTexture(name) : this.dummy);
@@ -534,7 +542,7 @@ class ReferenceRenderer {
         words[21] = splat.resource.shBands;
         words[22] =
             effectiveModel(splat.resource.model, this.events.invoke('view.antiAlias')) === 'antialiased' ? 1 : 0;
-        words[23] = colorSpaceIndex(splat.colorSpace);
+        words[23] = this.scene.ocio.binding(splat.colorSpace).mode;
         buffer.write(0, data, 0, PART_FLOATS);
     }
 

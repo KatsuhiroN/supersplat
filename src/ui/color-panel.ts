@@ -1,7 +1,6 @@
 import { Button, ColorPicker, Container, SelectInput, SliderInput } from '@playcanvas/pcui';
 import { Color } from 'playcanvas';
 
-import type { ColorSpace } from '../color-space';
 import { SplatColorSpaceOp } from '../edit-ops';
 import type { Events } from '../events';
 import type { Splat } from '../splat';
@@ -16,6 +15,10 @@ import editUndoSvg from './svg/edit-undo.svg';
 
 // collapsible colors section of the scene panel: grades the current splat, so
 // it lives with the rest of the current-splat state (like transform)
+// stands for a colour space the config lacks. Not empty: SelectInput stops listing
+// its options at an empty value
+const MISSING = '(missing)';
+
 class ColorPanel extends PanelSection {
     constructor(events: Events, clipboardMenu: ClipboardMenu) {
         super({
@@ -27,16 +30,9 @@ class ColorPanel extends PanelSection {
 
         // the space the layer's colours are in. Unlike the grade below it acts
         // on the whole layer at once, so it takes no part in apply / reset
-        const colorSpaceSelection = new SelectInput({
-            defaultValue: 'srgb',
-            enabled: false
-        });
-        i18n.bindOptions(colorSpaceSelection, () => [
-            { v: 'srgb', t: 'sRGB' },
-            { v: 'ap0-linear', t: 'ACES AP0 Linear' },
-            { v: 'slog3-sgamut3cine', t: 'S-Log3 / S-Gamut3.Cine' }
-        ]);
-        this.addRow('panel.colors.color-space', colorSpaceSelection);
+        // Shown while OpenColorIO, which defines the colour spaces, is in use
+        const colorSpaceSelection = new SelectInput();
+        const colorSpaceRow = this.addRow('panel.colors.color-space', colorSpaceSelection);
 
         const tintPicker = new ColorPicker({
             class: 'color-panel-row-picker',
@@ -158,17 +154,31 @@ class ColorPanel extends PanelSection {
         };
 
         const updateColorSpace = () => {
+            const ocio = selected?.scene?.ocio;
+            const names = ocio?.enabled ? ocio.state.colorSpaces : [];
+            colorSpaceRow.hidden = names.length === 0;
+            if (names.length === 0) return;
             suppress = true;
-            colorSpaceSelection.value = selected?.colorSpace ?? 'srgb';
-            colorSpaceSelection.enabled = !!selected;
+            const options = names.map((name) => ({ v: name, t: name }));
+            const current = ocio.resolve(selected.colorSpace);
+            if (!current) {
+                // the layer's colour space isn't in this config
+                const name = selected.colorSpace || 'sRGB';
+                options.unshift({ v: MISSING, t: i18n.t('panel.colors.color-space.missing', { name }) });
+            }
+            colorSpaceSelection.options = options;
+            colorSpaceSelection.value = current || MISSING;
             suppress = false;
         };
 
-        colorSpaceSelection.on('change', (value: ColorSpace) => {
-            if (!suppress && selected && value !== selected.colorSpace) {
+        colorSpaceSelection.on('change', (value: string) => {
+            if (!suppress && selected && value !== MISSING && value !== selected.colorSpace) {
                 events.fire('edit.add', new SplatColorSpaceOp(selected, value));
             }
         });
+
+        i18n.onChange(updateColorSpace, colorSpaceSelection);
+        ['ocio.changed', 'camera.tonemapping'].forEach((name) => events.on(name, updateColorSpace));
 
         events.on('splat.colorSpace', (splat: Splat) => {
             if (splat === selected) {

@@ -5,6 +5,7 @@ import type { CameraAnimTrack, Pose } from './camera-poses';
 import type { AntiAliasMode } from './editor-splat-resource';
 import type { ExportDialogResult } from './export-options';
 import type { WriteTarget } from './io';
+import type { Ocio } from './ocio';
 import type { Pivot } from './pivot';
 import type { UserStatus } from './publish';
 import type { Scene } from './scene';
@@ -32,6 +33,7 @@ type Results = {
     'doc.name': string | null;
     'grid.visible': boolean;
     lockedClr: Color;
+    'ocio.state': Ocio['state'];
     pivot: Pivot;
     'polygonSelection.removeLastPoint': boolean;
     'publish.userStatus': Promise<UserStatus | null>;

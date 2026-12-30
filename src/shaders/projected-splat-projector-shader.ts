@@ -1,5 +1,5 @@
 import { applyColorGradeWGSL, paletteGradeWGSL } from './color-grade-chunk';
-import { colorSpaceWGSL } from './color-space-chunk';
+import { ocioLookupWGSL } from './ocio-chunk';
 import { indexToUvWGSL, paletteMatrixWGSL } from './palette-chunk';
 import { compactTailWGSL, overlayEligibleWGSL, splatAlphaWGSL } from './projected-splat-chunk';
 import { stochasticWarpWGSL } from './stochastic-warp-chunk';
@@ -196,8 +196,8 @@ struct ProjectorUniforms {
     viewProp: u32,
     viewRange: vec2f,
     viewColor: vec4f,
-    // the space the layer's colours are in, see color-space-chunk
-    colorSpace: u32
+    // how the layer's colours use ocioLut, see ocio-chunk
+    ocioMode: u32
 }
 
 // Turbo colour map (polynomial fit): blue at 0, red at 1
@@ -240,7 +240,8 @@ ${bands > 0 ? '@group(0) @binding(14) var splatSH_1to3: texture_2d<u32>;' : ''}
 ${bands > 1 ? '@group(0) @binding(15) var splatSH_4to7: texture_2d<u32>;\n@group(0) @binding(16) var splatSH_8to11: texture_2d<u32>;' : ''}
 ${bands > 2 ? '@group(0) @binding(17) var splatSH_12to15: texture_2d<u32>;' : ''}
 ${bands > 3 ? '@group(0) @binding(18) var splatSH_16to19: texture_2d<u32>;\n@group(0) @binding(19) var splatSH_20to23: texture_2d<u32>;\n@group(0) @binding(20) var splatSH_24: texture_2d<u32>;' : ''}
-@group(0) @binding(${14 + (bands > 0 ? 1 : 0) + (bands > 1 ? 2 : 0) + (bands > 2 ? 1 : 0) + (bands > 3 ? 3 : 0)}) var<uniform> uniforms: ProjectorUniforms;
+@group(0) @binding(${14 + (bands > 0 ? 1 : 0) + (bands > 1 ? 2 : 0) + (bands > 2 ? 1 : 0) + (bands > 3 ? 3 : 0)}) var ocioLut: texture_3d<f32>;
+@group(0) @binding(${15 + (bands > 0 ? 1 : 0) + (bands > 1 ? 2 : 0) + (bands > 2 ? 1 : 0) + (bands > 3 ? 3 : 0)}) var<uniform> uniforms: ProjectorUniforms;
 
 ${shCode(bands)}
 ${indexToUvWGSL('sourceCoord', 'uniforms.sourceWidth')}
@@ -248,7 +249,7 @@ ${indexToUvWGSL('cacheCoord', 'uniforms.cacheWidth')}
 ${paletteMatrixWGSL}
 ${applyColorGradeWGSL}
 ${paletteGradeWGSL}
-${colorSpaceWGSL}
+${ocioLookupWGSL}
 ${overlayEligibleWGSL}
 ${compactTailWGSL}
 ${splatAlphaWGSL}
@@ -543,7 +544,7 @@ fn main(
     if (previewed) {
         graded = applyColorGrade(graded, uniforms.colorRow0, uniforms.colorRow1, uniforms.colorRow2);
     }
-    color = vec4f(sourceToSrgb(graded, uniforms.colorSpace), gradedAlpha * aaFactor);
+    color = vec4f(ocioLookup(graded, uniforms.ocioMode), gradedAlpha * aaFactor);
 
     // analysis views keep a little of the splat's own brightness so form still
     // reads; property values mirror the histogram shader's property modes

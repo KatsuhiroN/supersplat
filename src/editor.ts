@@ -17,6 +17,7 @@ import type { Events } from './events';
 import type { GridPlane } from './infinite-grid';
 import { defaultLens } from './lens';
 import type { LensSettings } from './lens';
+import type { OcioSettings } from './ocio';
 import type { Scene } from './scene';
 import { runSelectionGesture } from './selection-gesture';
 import { packRegion, emptyRegion, rectRegion } from './selection-rectangle';
@@ -40,6 +41,8 @@ type ViewSettings = {
     unselectedAlphaOpacity?: boolean;
     // documents before it have none: the editor's default
     toneMapping?: string;
+    // the OpenColorIO config, display and view, if the document has them
+    ocio?: OcioSettings;
     // documents before the setting have none: 'auto'
     antiAlias?: AntiAliasMode;
     // the reference renders' lens; documents before it have the defaults
@@ -1328,6 +1331,7 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
             lockedColor: pack(events.invoke('lockedClr')),
             unselectedAlphaOpacity: true,
             toneMapping: events.invoke('camera.tonemapping'),
+            ocio: scene.ocio.serialize(),
             antiAlias: events.invoke('view.antiAlias'),
             lens: events.invoke('camera.lens')
         };
@@ -1363,6 +1367,7 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
         events.fire('setLockedClr', color(config.lockedClr));
         events.fire('camera.setFov', config.camera.fov);
         events.fire('camera.setTonemapping', config.camera.toneMapping);
+        scene.ocio.reset();
         setAntiAlias('on');
         events.fire('camera.setLens', defaultLens());
         savedView = viewSnapshot();

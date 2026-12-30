@@ -306,7 +306,7 @@ class RenderWindow extends Container {
             'panel.settings.tone-mapping.tooltip',
             select()
         );
-        const toneMappings = ['linear', 'neutral', 'aces', 'aces2', 'filmic', 'hejl'];
+        const toneMappings = ['linear', 'neutral', 'aces', 'aces2', 'filmic', 'hejl', 'ocio'];
         const antiAlias = row(camera.rows, 'panel.settings.anti-alias', 'panel.settings.anti-alias.tooltip', select());
         const antiAliasModes = ['auto', 'on', 'off'];
 
@@ -975,7 +975,9 @@ class RenderWindow extends Container {
         events.on('renderWindow.setVisible', setVisible);
         events.on('renderWindow.toggleVisible', () => setVisible(!open));
         // the background colour reaches the render but not the viewport's change tracking
-        ['scene.viewChanged', 'camera.lens', 'camera.tonemapping', 'bgClr'].forEach((name) => events.on(name, changed));
+        ['scene.viewChanged', 'camera.lens', 'camera.tonemapping', 'ocio.changed', 'bgClr'].forEach((name) =>
+            events.on(name, changed)
+        );
 
         // resize from the corner handle (the CSS resize grip doesn't show in
         // every browser), kept inside the canvas container
