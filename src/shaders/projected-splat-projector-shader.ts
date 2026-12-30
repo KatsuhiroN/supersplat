@@ -1,4 +1,5 @@
 import { applyColorGradeWGSL, paletteGradeWGSL } from './color-grade-chunk';
+import { colorSpaceWGSL } from './color-space-chunk';
 import { indexToUvWGSL, paletteMatrixWGSL } from './palette-chunk';
 import { compactTailWGSL, overlayEligibleWGSL, splatAlphaWGSL } from './projected-splat-chunk';
 import { stochasticWarpWGSL } from './stochastic-warp-chunk';
@@ -194,7 +195,9 @@ struct ProjectorUniforms {
     viewMode: u32,
     viewProp: u32,
     viewRange: vec2f,
-    viewColor: vec4f
+    viewColor: vec4f,
+    // the space the layer's colours are in, see color-space-chunk
+    colorSpace: u32
 }
 
 // Turbo colour map (polynomial fit): blue at 0, red at 1
@@ -245,6 +248,7 @@ ${indexToUvWGSL('cacheCoord', 'uniforms.cacheWidth')}
 ${paletteMatrixWGSL}
 ${applyColorGradeWGSL}
 ${paletteGradeWGSL}
+${colorSpaceWGSL}
 ${overlayEligibleWGSL}
 ${compactTailWGSL}
 ${splatAlphaWGSL}
@@ -539,7 +543,7 @@ fn main(
     if (previewed) {
         graded = applyColorGrade(graded, uniforms.colorRow0, uniforms.colorRow1, uniforms.colorRow2);
     }
-    color = vec4f(graded, gradedAlpha * aaFactor);
+    color = vec4f(sourceToSrgb(graded, uniforms.colorSpace), gradedAlpha * aaFactor);
 
     // analysis views keep a little of the splat's own brightness so form still
     // reads; property values mirror the histogram shader's property modes
@@ -555,7 +559,8 @@ fn main(
             } else if (p == 4u) {
                 value = depth;
             } else if (p <= 7u) {
-                value = color[p - 5u];
+                // the layer's own values, as the histogram has them
+                value = graded[p - 5u];
             } else if (p == 8u) {
                 value = gradedAlpha;
             } else if (p <= 11u) {

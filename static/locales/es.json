@@ -50,6 +50,7 @@
     "panel.scene.transform.rotation": "Rotación",
     "panel.scene.transform.scale": "Escala",
     "panel.colors": "Colores",
+    "panel.colors.color-space": "Espacio de color",
     "panel.colors.tint": "Tinte",
     "panel.colors.temperature": "Temperatura",
     "panel.colors.saturation": "Saturación",

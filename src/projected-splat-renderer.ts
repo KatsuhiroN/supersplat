@@ -51,6 +51,7 @@ import {
 import type { CameraFrame } from './camera';
 import { createGradeTerms, gradeRows, gradeTerms } from './color-grade';
 import type { GradeParams } from './color-grade';
+import { colorSpaceIndex } from './color-space';
 import { maskByteSize } from './data-processor/histogram-config';
 import { effectiveModel } from './editor-splat-resource';
 import type { Scene } from './scene';
@@ -662,7 +663,8 @@ class ProjectedSplatRenderer {
             new UniformFormat('viewMode', UNIFORMTYPE_UINT),
             new UniformFormat('viewProp', UNIFORMTYPE_UINT),
             new UniformFormat('viewRange', UNIFORMTYPE_VEC2),
-            new UniformFormat('viewColor', UNIFORMTYPE_VEC4)
+            new UniformFormat('viewColor', UNIFORMTYPE_VEC4),
+            new UniformFormat('colorSpace', UNIFORMTYPE_UINT)
         ]);
         const bindGroupFormat = new BindGroupFormat(this.device, [
             new BindStorageBufferFormat('sortKeys', SHADERSTAGE_COMPUTE),
@@ -1251,6 +1253,7 @@ class ProjectedSplatRenderer {
             compute.setParameter('colorRow0', this.previewRows.subarray(0, 4));
             compute.setParameter('colorRow1', this.previewRows.subarray(4, 8));
             compute.setParameter('colorRow2', this.previewRows.subarray(8, 12));
+            compute.setParameter('colorSpace', colorSpaceIndex(splat.colorSpace));
             compute.setParameter('lockedColor', [lockedColor.r, lockedColor.g, lockedColor.b, lockedColor.a]);
             compute.setParameter('visible', splat.visible ? 1 : 0);
             compute.setParameter('selectionEnabled', selectionEnabled ? 1 : 0);

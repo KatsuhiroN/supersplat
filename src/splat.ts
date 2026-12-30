@@ -3,6 +3,8 @@ import { BoundingBox, Color, Entity, Mat4, Quat, Vec3 } from 'playcanvas';
 
 import { ColorGrade, createGradeTerms, gradeTerms } from './color-grade';
 import { ColorPalette } from './color-palette';
+import type { ColorSpace } from './color-space';
+import { parseColorSpace } from './color-space';
 import type { EditorSplatResource } from './editor-splat-resource';
 import { Element, ElementType } from './element';
 import { GaussianInstances } from './gaussian-instances';
@@ -62,6 +64,7 @@ class Splat extends Element {
     worldBoundStorage: BoundingBox;
 
     _visible = true;
+    private _colorSpace: ColorSpace = 'srgb';
     transformPalette: TransformPalette;
     colorPalette: ColorPalette;
 
@@ -302,6 +305,7 @@ class Splat extends Element {
         // and this layer has not been added to one yet
         layer._name = name;
         layer._visible = this._visible;
+        layer._colorSpace = this._colorSpace;
 
         // the copied instances still index *this* layer's palettes, so give the new
         // layer its own entries for the transforms and grades it actually
@@ -344,6 +348,7 @@ class Splat extends Element {
         serializer.packa(this.entity.getWorldTransform().data);
         serializer.pack(this.changedCounter);
         serializer.pack(this.visible);
+        serializer.pack(this.colorSpace);
     }
 
     onPreRender() {
@@ -430,6 +435,18 @@ class Splat extends Element {
         return this._visible;
     }
 
+    // the space the gaussians' colours are in, decoded to sRGB for display
+    set colorSpace(value: ColorSpace) {
+        if (value !== this._colorSpace) {
+            this._colorSpace = value;
+            this.scene?.events.fire('splat.colorSpace', this);
+        }
+    }
+
+    get colorSpace() {
+        return this._colorSpace;
+    }
+
     // get pivot position/rotation/scale (caller should have awaited operation that changed data)
     getPivot(result: Transform) {
         const { entity } = this;
@@ -461,7 +478,8 @@ class Splat extends Element {
             scale: pack3(this.entity.getLocalScale()),
             localFrameOrigin: pack3(this.localFrameOrigin),
             localFrame: pack4(this.localFrame),
-            visible: this.visible
+            visible: this.visible,
+            colorSpace: this.colorSpace
         };
     }
 
@@ -474,6 +492,7 @@ class Splat extends Element {
         this.localFrameOrigin = doc.localFrameOrigin ? new Vec3(doc.localFrameOrigin) : new Vec3();
         this.localFrame = doc.localFrame ? new Quat(doc.localFrame) : new Quat();
         this.visible = visible;
+        this.colorSpace = parseColorSpace(doc.colorSpace);
         this.migrateLayerGrade(doc);
     }
 

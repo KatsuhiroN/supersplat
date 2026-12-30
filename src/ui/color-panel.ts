@@ -1,6 +1,8 @@
-import { Button, ColorPicker, Container, SliderInput } from '@playcanvas/pcui';
+import { Button, ColorPicker, Container, SelectInput, SliderInput } from '@playcanvas/pcui';
 import { Color } from 'playcanvas';
 
+import type { ColorSpace } from '../color-space';
+import { SplatColorSpaceOp } from '../edit-ops';
 import type { Events } from '../events';
 import type { Splat } from '../splat';
 
@@ -22,6 +24,19 @@ class ColorPanel extends PanelSection {
             localeKey: 'panel.colors',
             collapsed: true
         });
+
+        // the space the layer's colours are in. Unlike the grade below it acts
+        // on the whole layer at once, so it takes no part in apply / reset
+        const colorSpaceSelection = new SelectInput({
+            defaultValue: 'srgb',
+            enabled: false
+        });
+        i18n.bindOptions(colorSpaceSelection, () => [
+            { v: 'srgb', t: 'sRGB' },
+            { v: 'ap0-linear', t: 'ACES AP0 Linear' },
+            { v: 'slog3-sgamut3cine', t: 'S-Log3 / S-Gamut3.Cine' }
+        ]);
+        this.addRow('panel.colors.color-space', colorSpaceSelection);
 
         const tintPicker = new ColorPicker({
             class: 'color-panel-row-picker',
@@ -141,6 +156,25 @@ class ColorPanel extends PanelSection {
             whitePoint: 1,
             transparency: 0 // slider is log space, so 0 means a factor of 1
         };
+
+        const updateColorSpace = () => {
+            suppress = true;
+            colorSpaceSelection.value = selected?.colorSpace ?? 'srgb';
+            colorSpaceSelection.enabled = !!selected;
+            suppress = false;
+        };
+
+        colorSpaceSelection.on('change', (value: ColorSpace) => {
+            if (!suppress && selected && value !== selected.colorSpace) {
+                events.fire('edit.add', new SplatColorSpaceOp(selected, value));
+            }
+        });
+
+        events.on('splat.colorSpace', (splat: Splat) => {
+            if (splat === selected) {
+                updateColorSpace();
+            }
+        });
 
         // the pending grade in the form gradeTerms expects
         const pendingParams = () => ({
@@ -289,6 +323,7 @@ class ColorPanel extends PanelSection {
 
         events.on('selection.changed', (splat) => {
             selected = splat;
+            updateColorSpace();
             // the pending grade belongs to the panel, not to a layer, but carrying it
             // across a selection change would silently retarget it
             setControls(NEUTRAL);

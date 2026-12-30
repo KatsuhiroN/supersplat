@@ -24,11 +24,13 @@ import {
 import type { Color, Compute, GraphicsDevice } from 'playcanvas';
 
 import type { TrackPose } from './camera-poses';
+import { colorSpaceIndex } from './color-space';
 import { effectiveModel } from './editor-splat-resource';
 import { ElementType } from './element';
 import type { Events } from './events';
 import type { Scene } from './scene';
 import { applyColorGradeWGSL, paletteGradeWGSL } from './shaders/color-grade-chunk';
+import { colorSpaceWGSL } from './shaders/color-space-chunk';
 import { paletteMatrixWGSL } from './shaders/palette-chunk';
 import type { Splat } from './splat';
 
@@ -246,7 +248,7 @@ struct EditorPart {
     sourceWidth: u32,
     bands: u32,
     antialiased: u32,
-    pad: u32,
+    colorSpace: u32,
 }
 
 @group(0) @binding(${first}) var<storage, read> part: EditorPart;
@@ -263,6 +265,7 @@ ${sh}
 ${paletteMatrixWGSL}
 ${paletteGradeWGSL}
 ${applyColorGradeWGSL}
+${colorSpaceWGSL}
 ${shWGSL(maxBands)}
 ${toneMapWGSL(toneMapping, exposure)}
 
@@ -314,6 +317,7 @@ fn inputColor(j: u32, dir: vec3<f32>) -> vec3<f32> {
     }
     let grade = paletteGrade(instancePalette[j] >> 16u);
     var graded = applyColorGrade(color, grade.row0, grade.row1, grade.row2);
+    graded = sourceToSrgb(graded, part.colorSpace);
     if (editorLocked(j)) {
         graded *= part.lockedColor.rgb;
     }
@@ -530,6 +534,7 @@ class ReferenceRenderer {
         words[21] = splat.resource.shBands;
         words[22] =
             effectiveModel(splat.resource.model, this.events.invoke('view.antiAlias')) === 'antialiased' ? 1 : 0;
+        words[23] = colorSpaceIndex(splat.colorSpace);
         buffer.write(0, data, 0, PART_FLOATS);
     }
 

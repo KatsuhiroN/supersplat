@@ -50,6 +50,7 @@
     "panel.scene.transform.rotation": "회전",
     "panel.scene.transform.scale": "크기",
     "panel.colors": "색상",
+    "panel.colors.color-space": "색 공간",
     "panel.colors.tint": "색조",
     "panel.colors.temperature": "온도",
     "panel.colors.saturation": "채도",

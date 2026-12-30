@@ -5,6 +5,7 @@ import type { AnimTrack } from './anim-track';
 import { BoxShape } from './box-shape';
 import { composeGrades, createGradeTerms } from './color-grade';
 import type { GradeTerms } from './color-grade';
+import type { ColorSpace } from './color-space';
 import type { RemovedInstances } from './gaussian-instances';
 import { IndexRanges, sortedPredicate } from './index-ranges';
 import type { Pivot } from './pivot';
@@ -673,6 +674,27 @@ class SplatRenameOp {
     }
 }
 
+class SplatColorSpaceOp {
+    name = 'splatColorSpace';
+    splat: Splat;
+    oldSpace: ColorSpace;
+    newSpace: ColorSpace;
+
+    constructor(splat: Splat, newSpace: ColorSpace) {
+        this.splat = splat;
+        this.oldSpace = splat.colorSpace;
+        this.newSpace = newSpace;
+    }
+
+    do() {
+        this.splat.colorSpace = this.newSpace;
+    }
+
+    undo() {
+        this.splat.colorSpace = this.oldSpace;
+    }
+}
+
 export {
     EditOp,
     selectedRanges,
@@ -694,5 +716,6 @@ export {
     AnimTrackEditOp,
     MultiOp,
     AddSplatOp,
-    SplatRenameOp
+    SplatRenameOp,
+    SplatColorSpaceOp
 };
